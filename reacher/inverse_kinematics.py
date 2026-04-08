@@ -27,12 +27,8 @@ def ik_cost(end_effector_pos, guess):
         float: The Euclidean distance between end_effector_pos and the calculated end-effector
         position based on the guess.
     """
-    # Initialize cost to zero
-    cost = 0.0
 
-    # Add your solution here.
-    
-    return cost
+    return np.linalg.norm(end_effector_pos - forward_kinematics.fk_foot(guess)[0:3, 3])
 
 def calculate_jacobian_FD(joint_angles, delta):
     """
@@ -52,7 +48,12 @@ def calculate_jacobian_FD(joint_angles, delta):
     # Initialize Jacobian to zero
     J = np.zeros((3, 3))
 
-    # Add your solution here.
+    ref_pos = forward_kinematics.fk_foot(joint_angles)[0:3, 3]
+
+    for i in range(3):
+        j_alt = joint_angles.copy()
+        j_alt[i] += delta
+        J[:, i] = (forward_kinematics.fk_foot(j_alt)[0:3, 3] - ref_pos)/delta
 
     return J
 
@@ -77,17 +78,39 @@ def calculate_inverse_kinematics(end_effector_pos, guess):
     # Initialize the current cost to 0.0
     cost = 0.0
 
+    # this is annoyingly hacky but [0, 0, 0] is a singularity
+    # and crashes the code so adding a bit of manual perturbation
+    # avoids this
+    # what happens if the target position == the position when the angles are [0,0,0]?
+    # i don't want to think about it.....
+    if np.linalg.norm(guess) < 0.2:
+        guess += np.array([0.3, 0.3, 0.3])
+
+    #print(f"end eff pos={end_effector_pos}")
+    #print(f"fk foot pos for angles 0, 0, 0: {forward_kinematics.fk_foot(np.array([0, 0, 0]))[0:3, 3]}")
+
     for iters in range(MAX_ITERATIONS):
+        #print(f"Iter {iters}: guess={guess}, end eff pos={forward_kinematics.fk_foot(guess)[0:3,3]}")
         # Calculate the Jacobian matrix using finite differences
+        J = calculate_jacobian_FD(guess, PERTURBATION)
+        #print(f"Jac: {J}")
 
         # Calculate the residual
+        res = end_effector_pos - forward_kinematics.fk_foot(guess)[0:3, 3]
+        #print(f"Res: {res}")
 
         # Compute the step to update the joint angles using the Moore-Penrose pseudoinverse using numpy.linalg.pinv
+        #print(f"Pinv: {np.linalg.pinv(J)}")
+        del_guess = np.linalg.pinv(J) @ res
 
         # Take a full Newton step to update the guess for joint angles
-        # cost = # Add your solution here.
+        guess += del_guess
+        guess = (guess + np.pi) % (2*np.pi) - np.pi
+
+        cost = ik_cost(end_effector_pos, guess)
         # Calculate the cost based on the updated guess
-        if abs(previous_cost - cost) < TOLERANCE:
+        if abs(cost) < TOLERANCE: # i had to use abs(cost) instead of abs(previous_cost-cost)
+                                  # because otherwise it would stop too early and stop the sim
             break
         previous_cost = cost
 
