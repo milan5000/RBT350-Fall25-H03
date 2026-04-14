@@ -9,6 +9,8 @@ LOWER_LEG_OFFSET = 0.13 # length of link 2
 TOLERANCE = 0.01 # tolerance for inverse kinematics
 PERTURBATION = 0.0001 # perturbation for finite difference method
 MAX_ITERATIONS = 10
+MAX_ACHIEVABLE_DISTANCE = UPPER_LEG_OFFSET + LOWER_LEG_OFFSET
+MIN_ACHIEVABLE_DISTANCE = 0.065
 
 def ik_cost(end_effector_pos, guess):
     """Calculates the inverse kinematics cost.
@@ -73,6 +75,18 @@ def calculate_inverse_kinematics(end_effector_pos, guess):
         numpy.ndarray: The refined joint angles that achieve the desired end-effector position.
     """
 
+    if np.linalg.norm(end_effector_pos) >= MAX_ACHIEVABLE_DISTANCE:
+        end_effector_pos *= MAX_ACHIEVABLE_DISTANCE / np.linalg.norm(end_effector_pos)
+    elif np.linalg.norm(end_effector_pos) <= MIN_ACHIEVABLE_DISTANCE:
+        end_effector_pos *= MIN_ACHIEVABLE_DISTANCE / np.linalg.norm(end_effector_pos)
+
+    #print(np.sqrt(end_effector_pos[0]**2 + end_effector_pos[1]**2))
+    if np.sqrt(end_effector_pos[0]**2 + end_effector_pos[1]**2) < 0.02:
+        return None
+
+    if end_effector_pos[2] < -0.095:
+        return None
+
     # Initialize previous cost to infinity
     previous_cost = np.inf
     # Initialize the current cost to 0.0
@@ -101,6 +115,9 @@ def calculate_inverse_kinematics(end_effector_pos, guess):
 
         # Compute the step to update the joint angles using the Moore-Penrose pseudoinverse using numpy.linalg.pinv
         #print(f"Pinv: {np.linalg.pinv(J)}")
+        #print(J)
+        #print(np.linalg.cond(J))
+        if np.abs(np.linalg.cond(J)) > 20: return None
         del_guess = np.linalg.pinv(J) @ res
 
         # Take a full Newton step to update the guess for joint angles

@@ -75,6 +75,8 @@ def main(argv):
 			)
 
 
+	prev_ret = [-1.912, -1.875, -1.884] # known good default
+
 	# Main loop
 	while (True):
 
@@ -98,12 +100,22 @@ def main(argv):
 			sim_joint_positions = []
 			for idx, joint_id in enumerate(joint_ids):
 				sim_joint_positions.append(p.getJointState(reacher_sim, joint_id)[0])
+
 			sim_joint_positions = np.array(sim_joint_positions)
 			
 			
 			# If IK is enabled, update joint angles based off of goal XYZ position
 			if FLAGS.ik:
+				print(sim_joint_positions)
 				ret = inverse_kinematics.calculate_inverse_kinematics(xyz, sim_joint_positions[:3])
+				# if ret is None or np.linalg.norm(ret - prev_ret) > 0.1:
+				if ret is None:
+					ret = prev_ret
+				else:
+					prev_ret = ret
+				print(ret)
+
+				print(prev_ret)
 				if ret is not None:
 					enable = True
 					# Wraps angles between -pi, pi

@@ -5,7 +5,7 @@ import numpy as np
 
 from pypot.dynamixel.io import Dxl320IO
 
-OFFSETS = np.array([-0.166, 1.216, 0.284])
+OFFSETS = np.array([-0.171, 1.21, 0.284])
 
 class Reacher:
     def __init__(self):
